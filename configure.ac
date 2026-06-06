@@ -1,7 +1,7 @@
 AC_INIT([eviacam],[2.1.4])
 AC_CONFIG_SRCDIR([src/eviacamapp.cpp])
 AC_PREREQ([2.72])
-AM_CONFIG_HEADER(config.h)
+AC_CONFIG_HEADERS(config.h)
 AM_INIT_AUTOMAKE
 COPYRIGHT="© 2008-19"
 PUBLISHER="César Mauri Loba"
