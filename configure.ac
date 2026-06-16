@@ -87,16 +87,37 @@ else
 fi
 # ------------- Check dependencies switch  ----------------
 
+# ------------- Select display manager on Linux  ----------------
+AC_ARG_WITH([x11],
+    AS_HELP_STRING([--without-x11], [Disable X11/Xorg support])
+)
+AC_ARG_WITH([libei],
+    AS_HELP_STRING([--with-libei], [Enable Emulated Input support (for Wayland, KWin)])
+)
+
 # Checks for libraries.
 # FIXME: Replace `main' with a function of each library
 
-if test "x$WITH_DEPENDENCIES_CHECK" = "xyes"; then
+AS_IF([test "x$WITH_DEPENDENCIES_CHECK" = "xyes" -a "x$with_x11" != "xno"], [
 	AC_CHECK_LIB([X11], [main])
 	AC_CHECK_LIB([Xext], [main], , AC_MSG_ERROR([libXext is required.]) )
 	AC_CHECK_LIB([Xtst], [main], , AC_MSG_ERROR([libXtst is required.]) )
 	AC_CHECK_FUNCS([pow])
 	AC_CHECK_FUNCS([sqrt])
-fi
+	DM_CFLAGS="-DWITH_X11 $DM_CFLAGS"
+	DM_LIBS="-lXtst -lXext -lX11 $DM_LIBS"
+])
+AS_IF([test "x$WITH_DEPENDENCIES_CHECK" = "xyes" -a "x$with_libei" = "xyes"], [
+	PKG_CHECK_MODULES([EI], [libei-1.0])
+	PKG_CHECK_MODULES([PORTAL], [libportal])
+	AC_CHECK_FUNCS([pow])
+	AC_CHECK_FUNCS([sqrt])
+	DM_CFLAGS="-DWITH_EI $EI_CFLAGS $PORTAL_CFLAGS $DM_CFLAGS"
+	DM_LIBS="$EI_LIBS $PORTAL_LIBS $DM_LIBS"
+])
+AC_SUBST(DM_CFLAGS)
+AC_SUBST(DM_LIBS)
+# ------------- Select display manager on Linux  ----------------
 
 # -----------------       gtk+  --------------------
 # Put this early on, since gtk may rely on it.
@@ -222,7 +243,7 @@ AC_HEADER_STDBOOL
 AC_C_CONST
 AC_C_INLINE
 
-COMPFLAGS="-fexceptions $WX_CPPFLAGS $OPENCV_CPPFLAGS $GTK_CPPFLAGS"
+COMPFLAGS="-fexceptions $WX_CPPFLAGS $OPENCV_CPPFLAGS $GTK_CPPFLAGS $DM_CFLAGS"
 if ! "$debug"; then
 	COMPFLAGS="$COMPFLAGS -DNDEBUG -O2"
 else

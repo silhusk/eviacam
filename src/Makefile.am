@@ -139,7 +139,7 @@ eviacam_SOURCES = wgetkey.cpp \
 	checkupdates_manager.cpp
 	
 eviacam_CXXFLAGS = -DLOCALEDIR=\"$(localedir)\" -DOPENCVVERSION=$(OPENCVVERSION)
-eviacam_LDFLAGS = $(WX_LIBS) $(OPENCV_LIBS) -lXtst -lXext -lX11
+eviacam_LDFLAGS = $(WX_LIBS) $(OPENCV_LIBS) $(DM_LIBS)
 
 AM_CPPFLAGS = \
 	-I$(top_srcdir)/creavision \
