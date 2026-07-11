@@ -79,31 +79,9 @@ void sleep_milliseconds(unsigned ms)
 CMouseControl::CMouseControl (void* pDisplay)
 : m_enabledRestrictedWorkingArea(false)
 , m_enabledWrapPointer(false)
-#if !defined(WIN32)
-, m_closeDisplay(false)
-#endif
 {
 	m_leftPercent= m_rightPercent= m_topPercent= m_bottomPercent= 1.0f;
-        
-	// Under Windows display parameter is ignored
-	#if defined(WIN32)
-	assert (pDisplay== NULL);
-	#else
-	if (pDisplay) m_pDisplay= pDisplay;
-	else {
-		m_pDisplay= XOpenDisplay(NULL);
-		m_closeDisplay= true;
-		assert (m_pDisplay);
-		if (!m_pDisplay) throw std::runtime_error("mousecontrol: cannot open display");
-	}	
-	#endif	
-
-	// Read screen size
-	OnDisplayChanged ();
-
 	m_VirtualXIni= m_VirtualYIni= 0;
-	m_VirtualHeight= (float) m_ScreenHeight; 
-	m_VirtualWidth= (float) m_ScreenWidth;
 
 	m_fDx= m_fDy= 1.0f;
 	m_minDeltaThreshold= 0.0f;
@@ -116,57 +94,15 @@ CMouseControl::CMouseControl (void* pDisplay)
 }
 
 CMouseControl::~CMouseControl()
+{}
+
+void CMouseControl::OpenDisplay()
 {
-#if !defined(WIN32)
-	if (m_closeDisplay) XCloseDisplay(static_cast<Display*>(m_pDisplay));
-#endif
-}
+	// Read screen size
+	OnDisplayChanged ();
 
-void CMouseControl::GetScreenSize()
-{
-#if defined(WIN32)
-	DEVMODE devMode;
-	// Get screen size. TODO: test with multiple displays
-	BOOL retval= EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &devMode);
-	if (!retval) { exit (-1); }
-
-	m_ScreenHeight= devMode.dmPelsHeight;
-	m_ScreenWidth= devMode.dmPelsWidth;
-#else // Linux
-	m_ScreenHeight= 
-		DisplayHeight (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
-	m_ScreenWidth= 
-		DisplayWidth (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
-#endif
-	slog_write (SLOG_PRIO_DEBUG, "current screen size: %d, %d\n", m_ScreenWidth, m_ScreenHeight);
-}
-
-void CMouseControl::GetPointerLocation (int& x, int& y)
-{
-#if defined(WIN32)
-
-	CURSORINFO pci;
-
-	pci.cbSize= sizeof(CURSORINFO);
-	pci.ptScreenPos.x= 0;
-	pci.ptScreenPos.y= 0;
-
-	GetCursorInfo(&pci);
-
-	x= (int) pci.ptScreenPos.x;
-	y= (int) pci.ptScreenPos.y;
-
-#else // Linux
-	
-	Window root, child;
-	int rootX, rootY;
-	unsigned int xstate;
-
-	Window rootWin= 
-		RootWindow (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
-	XQueryPointer(
-		static_cast<Display*>(m_pDisplay), rootWin, &root, &child, &rootX, &rootY, &x, &y, &xstate );
-#endif
+	m_VirtualHeight= (float) m_ScreenHeight;
+	m_VirtualWidth= (float) m_ScreenWidth;
 }
 
 void CMouseControl::OnDisplayChanged ()
@@ -371,100 +307,6 @@ void CMouseControl::DoMovePointerRel (long dx, long dy)
 	SendMouseCommand (dx, dy, MOUSE_MOVE_REL);
 }
 
-// Send a mouse control system command
-void CMouseControl::SendMouseCommand (long x, long y, int flags)
-{
-#if defined(WIN32)
-	INPUT ip;
-
-	// Allways define MOUSEEVENTF_MOVE flag, other flags are coincident
-	// with native flags under windows
-	flags|= MOUSEEVENTF_MOVE;
-
-	if (flags & MOUSE_MOVE_ABS)	{
-		// Normalize absolute motion
-		x= (x * 65535) / (m_ScreenWidth - 1);
-		y= (y * 65535) / (m_ScreenHeight - 1);
-	}
-	
-	/* Need to swap buttons? */
-	if (flags & (MOUSE_LEFTDOWN | MOUSE_LEFTUP | MOUSE_RIGHTDOWN | MOUSE_RIGHTUP) &&
-		::GetSystemMetrics(SM_SWAPBUTTON)) {
-		if (flags & MOUSE_LEFTDOWN) {
-			flags &= ~MOUSE_LEFTDOWN;
-			flags |= MOUSE_RIGHTDOWN;
-		}
-		else if (flags & MOUSE_RIGHTDOWN) {
-			flags &= ~MOUSE_RIGHTDOWN;
-			flags |= MOUSE_LEFTDOWN;
-		}
-		if (flags & MOUSE_LEFTUP) {
-			flags &= ~MOUSE_LEFTUP;
-			flags |= MOUSE_RIGHTUP;
-		}
-		else if (flags & MOUSE_RIGHTUP) {
-			flags &= ~MOUSE_RIGHTUP;
-			flags |= MOUSE_LEFTUP;
-		}
-	}
-
-	ip.type = INPUT_MOUSE;
-	ip.mi.dwFlags = flags;
-	ip.mi.mouseData = 0;
-	ip.mi.dwExtraInfo = MOUSE_EXTRA_INFO;
-	ip.mi.time = 0;
-	ip.mi.dx= x;
-	ip.mi.dy= y;
-
-	SendInput(1, &ip, sizeof(ip));
-#else
-	if (flags== MOUSE_MOVE_ABS) 
-		// Absolute motion
-		XTestFakeMotionEvent(
-			static_cast<Display*>(m_pDisplay), 
-			DefaultScreen(static_cast<Display*>(m_pDisplay)), 
-			x, y, 
-			CurrentTime
-		);
-	else if (flags== MOUSE_MOVE_REL) 
-		// Relative motion
-		XTestFakeRelativeMotionEvent(static_cast<Display*>(m_pDisplay), x, y, CurrentTime);
-	else
-	{
-		// Button press
-		bool is_press= false;
-		unsigned int button= 0;;
-
-		switch (flags)
-		{		
-		case MOUSE_LEFTDOWN:  	// Left button down
-			button= 1; is_press= true;
-			break;
-		case MOUSE_LEFTUP:		// Left button up
-			button= 1; is_press= false;
-			break;
-		case MOUSE_RIGHTDOWN:	// Right button down
-			button= 3; is_press= true;
-			break;
-		case MOUSE_RIGHTUP:		// Right button up
-			button= 3; is_press= false;
-			break;
-		case MOUSE_MIDDLEDOWN:	// Middle button down
-			button= 2; is_press= true;
-			break;
-		case MOUSE_MIDDLEUP:	// Middle button up
-			button= 2; is_press= false;
-			break;
-		default:
-			assert (false);
-		}
-
-		XTestFakeButtonEvent(static_cast<Display*>(m_pDisplay), button, is_press, CurrentTime);
-	}
-	XFlush (static_cast<Display*>(m_pDisplay));
-#endif
-}
-
 void CMouseControl::CenterPointer ()
 {
 	DoMovePointerAbs(m_ScreenWidth/2, m_ScreenHeight/2);
@@ -527,3 +369,175 @@ void CMouseControl::LeftDblClick ()
 	sleep_milliseconds(m_sendActionWait);
 	LeftClick ();
 }
+
+#if defined(WIN32)
+
+CMouseControlWin::CMouseControlWin (void *pDisplay)
+: CMouseControl(pDisplay)
+{
+	// Under Windows display parameter is ignored
+	assert (pDisplay== NULL);
+}
+
+void CMouseControlWin::GetScreenSize()
+{
+	DEVMODE devMode;
+	// Get screen size. TODO: test with multiple displays
+	BOOL retval= EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &devMode);
+	if (!retval) { exit (-1); }
+
+	m_ScreenHeight= devMode.dmPelsHeight;
+	m_ScreenWidth= devMode.dmPelsWidth;
+	slog_write (SLOG_PRIO_DEBUG, "current screen size: %d, %d\n", m_ScreenWidth, m_ScreenHeight);
+}
+
+void CMouseControlWin::GetPointerLocation (int& x, int& y)
+{
+	CURSORINFO pci;
+
+	pci.cbSize= sizeof(CURSORINFO);
+	pci.ptScreenPos.x= 0;
+	pci.ptScreenPos.y= 0;
+
+	GetCursorInfo(&pci);
+
+	x= (int) pci.ptScreenPos.x;
+	y= (int) pci.ptScreenPos.y;
+}
+
+void CMouseControlWin::SendMouseCommand (long x, long y, int flags)
+{
+	INPUT ip;
+
+	// Allways define MOUSEEVENTF_MOVE flag, other flags are coincident
+	// with native flags under windows
+	flags|= MOUSEEVENTF_MOVE;
+
+	if (flags & MOUSE_MOVE_ABS)	{
+		// Normalize absolute motion
+		x= (x * 65535) / (m_ScreenWidth - 1);
+		y= (y * 65535) / (m_ScreenHeight - 1);
+	}
+
+	/* Need to swap buttons? */
+	if (flags & (MOUSE_LEFTDOWN | MOUSE_LEFTUP | MOUSE_RIGHTDOWN | MOUSE_RIGHTUP) &&
+		::GetSystemMetrics(SM_SWAPBUTTON)) {
+		if (flags & MOUSE_LEFTDOWN) {
+			flags &= ~MOUSE_LEFTDOWN;
+			flags |= MOUSE_RIGHTDOWN;
+		}
+		else if (flags & MOUSE_RIGHTDOWN) {
+			flags &= ~MOUSE_RIGHTDOWN;
+			flags |= MOUSE_LEFTDOWN;
+		}
+		if (flags & MOUSE_LEFTUP) {
+			flags &= ~MOUSE_LEFTUP;
+			flags |= MOUSE_RIGHTUP;
+		}
+		else if (flags & MOUSE_RIGHTUP) {
+			flags &= ~MOUSE_RIGHTUP;
+			flags |= MOUSE_LEFTUP;
+		}
+		}
+
+		ip.type = INPUT_MOUSE;
+		ip.mi.dwFlags = flags;
+		ip.mi.mouseData = 0;
+		ip.mi.dwExtraInfo = MOUSE_EXTRA_INFO;
+		ip.mi.time = 0;
+		ip.mi.dx= x;
+		ip.mi.dy= y;
+
+		SendInput(1, &ip, sizeof(ip));
+}
+
+#else // Linux
+
+CMouseControlX11::CMouseControlX11 (void *pDisplay)
+: CMouseControl(pDisplay)
+, m_closeDisplay(false)
+{
+	if (pDisplay) m_pDisplay= pDisplay;
+	else {
+		m_pDisplay= XOpenDisplay(NULL);
+		m_closeDisplay= true;
+		assert (m_pDisplay);
+		if (!m_pDisplay) throw std::runtime_error("mousecontrol: cannot open display");
+	}
+}
+
+CMouseControlX11::~CMouseControlX11()
+{
+	if (m_closeDisplay) XCloseDisplay(static_cast<Display*>(m_pDisplay));
+}
+
+void CMouseControlX11::GetScreenSize()
+{
+	m_ScreenHeight=
+		DisplayHeight (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
+	m_ScreenWidth=
+		DisplayWidth (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
+	slog_write (SLOG_PRIO_DEBUG, "current screen size: %d, %d\n", m_ScreenWidth, m_ScreenHeight);
+}
+
+void CMouseControlX11::GetPointerLocation (int& x, int& y)
+{
+	Window root, child;
+	int rootX, rootY;
+	unsigned int xstate;
+
+	Window rootWin=
+	RootWindow (static_cast<Display*>(m_pDisplay), DefaultScreen (static_cast<Display*>(m_pDisplay)));
+	XQueryPointer(
+		static_cast<Display*>(m_pDisplay), rootWin, &root, &child, &rootX, &rootY, &x, &y, &xstate );
+}
+
+void CMouseControlX11::SendMouseCommand (long x, long y, int flags)
+{
+	if (flags== MOUSE_MOVE_ABS)
+		// Absolute motion
+		XTestFakeMotionEvent(
+			static_cast<Display*>(m_pDisplay),
+							 DefaultScreen(static_cast<Display*>(m_pDisplay)),
+							 x, y,
+					   CurrentTime
+		);
+	else if (flags== MOUSE_MOVE_REL)
+		// Relative motion
+		XTestFakeRelativeMotionEvent(static_cast<Display*>(m_pDisplay), x, y, CurrentTime);
+	else
+	{
+		// Button press
+		bool is_press= false;
+		unsigned int button= 0;;
+
+		switch (flags)
+		{
+			case MOUSE_LEFTDOWN:  	// Left button down
+				button= 1; is_press= true;
+				break;
+			case MOUSE_LEFTUP:		// Left button up
+				button= 1; is_press= false;
+				break;
+			case MOUSE_RIGHTDOWN:	// Right button down
+				button= 3; is_press= true;
+				break;
+			case MOUSE_RIGHTUP:		// Right button up
+				button= 3; is_press= false;
+				break;
+			case MOUSE_MIDDLEDOWN:	// Middle button down
+				button= 2; is_press= true;
+				break;
+			case MOUSE_MIDDLEUP:	// Middle button up
+				button= 2; is_press= false;
+				break;
+			default:
+				assert (false);
+		}
+
+		XTestFakeButtonEvent(static_cast<Display*>(m_pDisplay), button, is_press, CurrentTime);
+	}
+	XFlush (static_cast<Display*>(m_pDisplay));
+}
+
+#endif // Win32 / Linux

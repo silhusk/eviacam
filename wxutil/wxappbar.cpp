@@ -242,9 +242,9 @@ void WXAppBar::Init()
 	m_warnBarOverlap= true;
 	m_pDialog = new WarnBarOverlap(NULL);
 #if defined(__WXGTK__)
-	m_pMouseControl = new CMouseControl ((void *) wxGetDisplay());
+	m_pMouseControl = new CMouseControlX11 ((void *) wxGetDisplay());
 #else
-	m_pMouseControl= new CMouseControl ();
+	m_pMouseControl= new CMouseControlWin ();
 #endif
 }
 

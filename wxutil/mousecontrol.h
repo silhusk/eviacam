@@ -31,6 +31,8 @@ public:
 	CMouseControl(void* pDisplay= NULL);
 	virtual ~CMouseControl();
 
+	void OpenDisplay();
+
 	void SetRestrictedWorkingArea (bool value) { m_enabledRestrictedWorkingArea = value; }
 	bool GetRestrictedWorkingArea() const { return m_enabledRestrictedWorkingArea; }
 	void SetWorkingArea (float leftPercent, float rightPercent, float topPercent, float bottomPercent);
@@ -93,7 +95,7 @@ public:
 	void RightClick ();
 	void LeftDblClick ();
 
-	void GetPointerLocation (int& x, int& y);
+	virtual void GetPointerLocation (int& x, int& y) = 0;
 
 	// Display properties change (resolution)
 	void OnDisplayChanged ();
@@ -105,14 +107,15 @@ protected:
 
 	void Virt2Fis (float virtX, float virtY, float &fisX, float &fisY);
 	bool EnforceWorkingAreaLimits (int &x, int &y);
-	void SendMouseCommand (long x, long y, int flags);
+
+	/** Send a mouse control system command. */
+	virtual void SendMouseCommand (long x, long y, int flags) = 0;
 	
 	void DoMovePointerRel (long dx, long dy);
 	void RecomputeWorkingArea ();
 
-	void GetScreenSize();
+	virtual void GetScreenSize() = 0;
 
-private:	
 	int m_ScreenWidth, m_ScreenHeight;
 	int m_minScreenX, m_minScreenY, m_maxScreenX, m_maxScreenY;
 	float m_leftPercent, m_rightPercent, m_topPercent, m_bottomPercent;
@@ -126,10 +129,6 @@ private:
 	bool m_enabledRestrictedWorkingArea;
 	bool m_enabledWrapPointer;
 	
-#if !defined(WIN32)
-	bool m_closeDisplay;	// Destructor should close display connection?
-	void* m_pDisplay;
-#endif
 	enum { ACCEL_ARRAY_SIZE= 30 };
 	float m_accelArray[ACCEL_ARRAY_SIZE];
 
@@ -158,5 +157,40 @@ inline void CMouseControl::SetRelDeltaThreshold (float deltaThreshold)
 
 	m_minDeltaThreshold= deltaThreshold;
 }
+
+#if defined(WIN32)
+class CMouseControlWin : public CMouseControl
+{
+public:
+	CMouseControlWin(void* pDisplay= NULL)
+
+	void GetPointerLocation (int& x, int& y);
+
+private:
+	void SendMouseCommand (long x, long y, int flags);
+	void GetScreenSize();
+};
+
+#else
+class CMouseControlX11 : public CMouseControl
+{
+public:
+	CMouseControlX11(void* pDisplay= NULL);
+	~CMouseControlX11();
+
+	void GetPointerLocation (int& x, int& y);
+
+private:
+	void SendMouseCommand (long x, long y, int flags);
+	void GetScreenSize();
+
+	bool m_closeDisplay;	// Destructor should close display connection?
+	void* m_pDisplay;
+};
+
+// class CMouseControlEI : public CMouseControl
+// {};
+
+#endif
 
 #endif

@@ -36,10 +36,11 @@ CPointerAction::CPointerAction()
 	m_pLeftUpClickSound= new wxSound (eviacam::GetDataDir() + _T("/click2.wav"));
 
 #if defined(__WXGTK__)
-	m_pMouseControl= new CMouseControl ((void *) wxGetDisplay());
+	m_pMouseControl= new CMouseControlX11 ((void *) wxGetDisplay());
 #else
-	m_pMouseControl= new CMouseControl ();
+	m_pMouseControl= new CMouseControlWin ();
 #endif
+	m_pMouseControl->OpenDisplay();
 	m_pDwellClick= new CDwellClick (*m_pMouseControl);
 	m_pGestureClick= new CGestureClick (*m_pMouseControl);
 	
