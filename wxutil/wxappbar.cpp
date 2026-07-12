@@ -535,7 +535,15 @@ void WXAppBar::CheckCreateWindow()
 	// TODO: check if it is needed for Windows
 }
 
-#if defined(__WXGTK__)
+#if defined(WITH_EI)
+// TODO: EI, implement
+void WXAppBar::SetDockedModeStep1() {}
+void WXAppBar::SetDockedModeStep2() {}
+void WXAppBar::UnSetDockedModeStep1() {}
+void WXAppBar::UnSetDockedModeStep2() {}
+void WXAppBar::SetAutohideModeStep () {}
+
+#elif defined(WITH_X11)
 static
 void GetDesktopDimensions (Display* d, int& x, int& y, int& width, int& height, int& screenWidth, int& screenHeight)
 {
@@ -969,7 +977,10 @@ bool WXAppBar::Show (bool show)
 
 void WXAppBar::OnEnterWindow( wxMouseEvent& event )
 {
-#if defined(__WXGTK__)
+#if defined(WITH_EI)
+	// TODO: EI, implement
+
+#elif defined(WITH_X11)
 	if (m_autohide && m_currentDockingMode != NON_DOCKED && !m_isAutohideWindowShown)
 	{
 		// Get X11 display
@@ -1035,7 +1046,10 @@ void WXAppBar::OnLeaveWindow( wxMouseEvent& event )
 
 void WXAppBar::OnTimer(wxTimerEvent& event)
 {
-#if defined(__WXGTK__)
+#if defined(WITH_EI)
+// TODO: EI, implement
+
+#elif defined(WITH_X11)
 	int x, y;
 	
 	m_pMouseControl->GetPointerLocation (x, y);
@@ -1095,7 +1109,10 @@ void WXAppBar::SetWarnBarOverlap(bool value)
 
 bool WXAppBar::CheckForBar()
 {
-#if defined(__WXGTK__)
+#if defined(WITH_EI)
+// TODO: EI, implement
+
+#elif defined(WITH_X11)
 	// Get X11 display
 	Display* dd= (Display *) wxGetDisplay(); assert (dd);
 		

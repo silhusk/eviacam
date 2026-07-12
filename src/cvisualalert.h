@@ -21,7 +21,7 @@
 /////////////////////////////////////////////////////////////////////////////
 #ifndef CVISUALALERT_H
 #define CVISUALALERT_H
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 #include <X11/Xlib.h>
 #endif
 
@@ -31,7 +31,7 @@ public:
 	~CVisualAlert();
 protected:
 	CVisualAlert();
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 	Display* m_display;
 	Window m_window;
 	int m_screen;

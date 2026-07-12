@@ -21,7 +21,7 @@
 /////////////////////////////////////////////////////////////////////////////
 #include "cvisualalert.h"
 #include <wx/utils.h>
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <gtk/gtk.h>
@@ -46,7 +46,7 @@ CVisualAlertProgress::~CVisualAlertProgress()
 
 void CVisualAlertProgress::Update(int x, int y, int percent)
 {
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 	int size = (PROGRESS_SIZE * (100 - percent)) / 100;
 	
 	if (size || m_oldSize) {
@@ -77,7 +77,7 @@ void CVisualAlertProgress::Update(int x, int y, int percent)
 
 void CVisualAlertProgress::End()
 {
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 	if(m_oldSize!= 0) {
 		// Need to clear previos drawing	
 		XGrabServer(m_display);
@@ -106,7 +106,7 @@ CVisualAlertDirection::~CVisualAlertDirection()
 
 void CVisualAlertDirection::Update(int x, int y)
 {
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 	XGrabServer(m_display);
 	if (!m_running) {
 		// Not running. Use this point as origin
@@ -142,7 +142,7 @@ void CVisualAlertDirection::Update(int x, int y)
 
 void CVisualAlertDirection::End()
 {
-#if defined(__WXGTK__)
+#if defined(WITH_X11)
 	if (m_running) {
 		XGrabServer(m_display);
 		// Clear cross.
@@ -168,7 +168,8 @@ void CVisualAlertDirection::End()
 
 CVisualAlert::CVisualAlert()
 {
-#if defined(__WXGTK__)	
+#if defined(WITH_EI)
+#elif defined(WITH_X11)
 	m_display = (Display*) wxGetDisplay(); //XOpenDisplay(0);
 	
 	m_screen = DefaultScreen(m_display);
@@ -193,7 +194,8 @@ CVisualAlert::CVisualAlert()
 
 CVisualAlert::~CVisualAlert()
 {
-#if defined(__WXGTK__) 
+#if defined(WITH_EI)
+#elif defined(WITH_X11)
 	XFreeGC(m_display, m_gc);
 #endif
 }
