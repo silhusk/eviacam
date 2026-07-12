@@ -28,7 +28,7 @@
 class CMouseControl
 {
 public:
-	CMouseControl(void* pDisplay= NULL);
+	CMouseControl();
 	virtual ~CMouseControl();
 
 	void OpenDisplay();
@@ -170,8 +170,9 @@ private:
 	void SendMouseCommand (long x, long y, int flags);
 	void GetScreenSize();
 };
+#endif // WIN32
 
-#else
+#if defined(WITH_X11)
 class CMouseControlX11 : public CMouseControl
 {
 public:
@@ -187,10 +188,21 @@ private:
 	bool m_closeDisplay;	// Destructor should close display connection?
 	void* m_pDisplay;
 };
+#endif // X11
 
-// class CMouseControlEI : public CMouseControl
-// {};
+#if defined(WITH_EI)
+class CMouseControlEI : public CMouseControl
+{
+public:
+	CMouseControlEI();
+	~CMouseControlEI();
 
-#endif
+	void GetPointerLocation (int& x, int& y);
+
+private:
+	void SendMouseCommand (long x, long y, int flags);
+	void GetScreenSize();
+};
+#endif // WITH_EI
 
 #endif

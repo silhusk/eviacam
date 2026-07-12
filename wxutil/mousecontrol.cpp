@@ -76,7 +76,7 @@ void sleep_milliseconds(unsigned ms)
 #endif
 }
 
-CMouseControl::CMouseControl (void* pDisplay)
+CMouseControl::CMouseControl ()
 : m_enabledRestrictedWorkingArea(false)
 , m_enabledWrapPointer(false)
 {
@@ -373,7 +373,7 @@ void CMouseControl::LeftDblClick ()
 #if defined(WIN32)
 
 CMouseControlWin::CMouseControlWin (void *pDisplay)
-: CMouseControl(pDisplay)
+: CMouseControl()
 {
 	// Under Windows display parameter is ignored
 	assert (pDisplay== NULL);
@@ -451,10 +451,11 @@ void CMouseControlWin::SendMouseCommand (long x, long y, int flags)
 		SendInput(1, &ip, sizeof(ip));
 }
 
-#else // Linux
+#endif // WIN32
+#if defined(WITH_X11)
 
 CMouseControlX11::CMouseControlX11 (void *pDisplay)
-: CMouseControl(pDisplay)
+: CMouseControl()
 , m_closeDisplay(false)
 {
 	if (pDisplay) m_pDisplay= pDisplay;
@@ -540,4 +541,22 @@ void CMouseControlX11::SendMouseCommand (long x, long y, int flags)
 	XFlush (static_cast<Display*>(m_pDisplay));
 }
 
-#endif // Win32 / Linux
+#endif // X11
+#if defined(WITH_EI)
+
+CMouseControlEI::CMouseControlEI()
+{}
+
+CMouseControlEI::~CMouseControlEI()
+{}
+
+void CMouseControlEI::GetScreenSize()
+{}
+
+void CMouseControlEI::GetPointerLocation (int& x, int& y)
+{}
+
+void CMouseControlEI::SendMouseCommand (long x, long y, int flags)
+{}
+
+#endif // WITH_EI
