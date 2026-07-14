@@ -44,12 +44,19 @@ inline float roundf(float x) { return (x-floorf(x))>0.5 ? ceilf(x) : floorf(x); 
 //
 // Linux
 //
-#include <X11/Xlib.h>
-#include <X11/extensions/XTest.h>
 #include <stdexcept>
 #include <unistd.h>
 
 #endif // WIN32
+
+#if defined(WITH_EI)
+#include <wx/display.h>
+#endif
+
+#if defined(WITH_X11)
+#include <X11/Xlib.h>
+#include <X11/extensions/XTest.h>
+#endif
 
 #include <assert.h>
 #include <string.h>
@@ -551,7 +558,14 @@ CMouseControlEI::~CMouseControlEI()
 {}
 
 void CMouseControlEI::GetScreenSize()
-{}
+{
+	// FIXME: docs say it gets the primary, but it does not. Also, will it be consistent with libEI?
+	wxDisplay display;
+	m_ScreenHeight = display.GetGeometry().GetHeight();
+	m_ScreenWidth = display.GetGeometry().GetWidth();
+	slog_write (SLOG_PRIO_DEBUG, "display count: %d", display.GetCount());
+	slog_write (SLOG_PRIO_DEBUG, "current screen size: %d, %d", m_ScreenWidth, m_ScreenHeight);
+}
 
 void CMouseControlEI::GetPointerLocation (int& x, int& y)
 {}
