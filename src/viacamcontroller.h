@@ -131,6 +131,9 @@ public:
 	bool Initialize ();
 	void Finalize ();
 
+	// Display manager events polling
+	virtual void ProcessEvents ();
+
 	// Image callback
 	virtual void ProcessImage (cv::Mat& iamge);
 private:

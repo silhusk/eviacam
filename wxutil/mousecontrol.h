@@ -31,7 +31,8 @@ public:
 	CMouseControl();
 	virtual ~CMouseControl();
 
-	void OpenDisplay();
+	virtual void OpenDisplay();
+	virtual void ProcessEvents() {};
 
 	void SetRestrictedWorkingArea (bool value) { m_enabledRestrictedWorkingArea = value; }
 	bool GetRestrictedWorkingArea() const { return m_enabledRestrictedWorkingArea; }
@@ -191,17 +192,38 @@ private:
 #endif // X11
 
 #if defined(WITH_EI)
+#include <libei.h>
+#include <libportal/portal.h>
+
 class CMouseControlEI : public CMouseControl
 {
 public:
 	CMouseControlEI();
 	~CMouseControlEI();
 
+	void OpenDisplay();
+	void ProcessEvents();
+
 	void GetPointerLocation (int& x, int& y);
 
 private:
+	void handleCreateSession(GAsyncResult *res);
+	void handleStartSession(GAsyncResult *res);
+
 	void SendMouseCommand (long x, long y, int flags);
 	void GetScreenSize();
+
+	/** Emulated device is ready for use. */
+	bool m_ei_open;
+
+	/** Backend initialization failed */
+	bool m_ei_failed;
+
+	XdpPortal *m_xdp_portal;
+	XdpSession *m_xdp_session;
+	uint32_t m_ei_sequence;
+	ei *m_ei;
+	struct ei_device *m_ei_device;
 };
 #endif // WITH_EI
 

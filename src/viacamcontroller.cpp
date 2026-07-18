@@ -510,6 +510,11 @@ void CViacamController::OpenOnScreenKeyboard()
 	}
 }
 
+void CViacamController::ProcessEvents()
+{
+	m_pointerAction->ProcessEvents();
+}
+
 void CViacamController::ProcessImage (cv::Mat& image)
 {
 	WViacam::EFPSCondition cond;

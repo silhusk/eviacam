@@ -38,6 +38,9 @@ public:
 	CPointerAction ();
 	~CPointerAction ();
 
+	// Process mouse control backend events.
+	void ProcessEvents ();
+
 	// Call from machine vision tracker
 	void ProcessMotion (float dxSensor, float dySensor);
 

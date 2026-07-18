@@ -204,6 +204,11 @@ void CPointerAction::SetAcceleration(unsigned int acceleration)
 	m_acceleration= acceleration;
 }
 
+void CPointerAction::ProcessEvents()
+{
+	m_pMouseControl->ProcessEvents();
+}
+
 void CPointerAction::ProcessMotion (float dxSensor, float dySensor)
 {
 	if (!m_enabled) return;

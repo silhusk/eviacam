@@ -84,6 +84,7 @@ wxThread::ExitCode CCaptureThread::Entry( )
 			if (m_pProcessImage) m_pProcessImage->ProcessImage (frame);
 			if (m_pCamWindow) m_pCamWindow->DrawCam (frame);
 		}
+		if (m_pProcessImage) m_pProcessImage->ProcessEvents();
 	}
 
 	m_pCamera->Close();

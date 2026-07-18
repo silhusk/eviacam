@@ -551,11 +551,169 @@ void CMouseControlX11::SendMouseCommand (long x, long y, int flags)
 #endif // X11
 #if defined(WITH_EI)
 
+void handleEiLogEvent(ei *ei, ei_log_priority priority, const char *message, ei_log_context *) {
+	slog_write(SLOG_PRIO_DEBUG, "%s", message);
+}
+
 CMouseControlEI::CMouseControlEI()
+: m_ei_open(false),
+  m_ei_failed(false),
+  m_xdp_portal(NULL),
+  m_xdp_session(NULL),
+  m_ei_sequence(0),
+  m_ei(NULL),
+  m_ei_device(NULL)
 {}
 
 CMouseControlEI::~CMouseControlEI()
-{}
+{
+	// ei_device_close(m_ei_device);
+	// ei_device_ref(m_ei_device);
+	// m_ei = ei_unref(m_ei);
+}
+
+void CMouseControlEI::handleCreateSession(GAsyncResult *res)
+{
+	GError *error = NULL;
+	m_xdp_session = xdp_portal_create_remote_desktop_session_finish(m_xdp_portal, res, &error);
+	if (m_xdp_session == NULL) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "failed to create xdp session: %s", error->message);
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "xdp session created");
+
+	xdp_session_start(
+		m_xdp_session,
+		NULL, // parent window
+		NULL, // cancellable
+		[](GObject *obj, GAsyncResult *res, gpointer data) {
+			static_cast<CMouseControlEI *>(data)->handleStartSession(res);
+		},
+		this);
+}
+
+void CMouseControlEI::handleStartSession(GAsyncResult *res)
+{
+	GError *error = NULL;
+	if (!xdp_session_start_finish(m_xdp_session, res, &error)) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "failed to start xdp session: %s", error->message);
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "xdp session started");
+
+	error = NULL;
+	int fd = xdp_session_connect_to_eis(m_xdp_session, &error);
+	if (error != NULL) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "failed to connect to EIS: %s", error->message);
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "session connected to EIS");
+
+	m_ei = ei_new_sender(NULL);
+	if (m_ei == NULL) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "ei_new_sender failed, input emulation will not be available");
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "ei sender created");
+	ei_log_set_priority(m_ei, EI_LOG_PRIORITY_DEBUG);
+	ei_log_set_handler(m_ei, handleEiLogEvent);
+	ei_configure_name(m_ei, "eviacam");
+
+	int rc = ei_setup_backend_fd(m_ei, fd);
+	if (rc != 0) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "failed to setup EI backend fd: %s", strerror(-rc));
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "ei backend setup done");
+}
+
+void CMouseControlEI::OpenDisplay()
+{
+	m_xdp_portal = xdp_portal_new();
+	if (m_xdp_portal == NULL) {
+		m_ei_failed = true;
+		slog_write(SLOG_PRIO_ERR, "xdp_portal_new failed");
+		return;
+	}
+	slog_write(SLOG_PRIO_DEBUG, "xdp portal created");
+
+	xdp_portal_create_remote_desktop_session_full(
+		m_xdp_portal, XDP_DEVICE_POINTER, XDP_OUTPUT_NONE,
+		XDP_REMOTE_DESKTOP_FLAG_NONE, XDP_CURSOR_MODE_HIDDEN, XDP_PERSIST_MODE_PERSISTENT,
+		NULL, // session restore token
+		NULL, // cancellable
+		[](GObject *obj, GAsyncResult *res, gpointer data) {
+			static_cast<CMouseControlEI *>(data)->handleCreateSession(res);
+		},
+		this
+	);
+}
+
+void CMouseControlEI::ProcessEvents()
+{
+	if (m_ei == NULL) return;
+	ei_dispatch(m_ei);
+	struct ei_event *event;
+	while ((event = ei_get_event(m_ei)) != NULL) {
+		enum ei_event_type type = ei_event_get_type(event);
+		switch (type) {
+			case EI_EVENT_CONNECT:
+				/* only when we have the device we consider it open */
+				// m_ei_open = true;
+				break;
+			case EI_EVENT_DISCONNECT:
+				m_ei_open = false;
+				break;
+			case EI_EVENT_SEAT_ADDED: {
+				auto seat = ei_event_get_seat(event);
+				ei_seat_bind_capabilities(seat,
+										  EI_DEVICE_CAP_POINTER,
+										  EI_DEVICE_CAP_POINTER_ABSOLUTE,
+										  EI_DEVICE_CAP_BUTTON,
+										  NULL);
+				break;
+			}
+			case EI_EVENT_DEVICE_ADDED: {
+				struct ei_device *device = ei_event_get_device(event);
+
+				if (ei_device_has_capability(device, EI_DEVICE_CAP_POINTER)) {
+					slog_write(SLOG_PRIO_DEBUG, "New pointer device: %s",
+							   ei_device_get_name(device));
+					m_ei_device = ei_device_ref(device);
+				} else {
+					slog_write(SLOG_PRIO_DEBUG, "New device ignored: %s",
+							   ei_device_get_name(device));
+				}
+				break;
+			}
+			case EI_EVENT_DEVICE_RESUMED:
+				if (ei_event_get_device(event) == m_ei_device) {
+					slog_write(SLOG_PRIO_DEBUG, "device resumed, starting emulation");
+					ei_device_start_emulating(m_ei_device, ++m_ei_sequence);
+					m_ei_open = true;
+				}
+				break;
+			case EI_EVENT_DEVICE_PAUSED:
+				if (ei_event_get_device(event) == m_ei_device) {
+					slog_write(SLOG_PRIO_DEBUG, "device paused");
+					m_ei_open = false;
+				}
+				break;
+		}
+		ei_event_unref(event);
+	}
+	// if (m_ei_open) {
+	// 	slog_write(SLOG_PRIO_DEBUG, "sending motion");
+	// 	ei_device_pointer_motion(m_ei_device, 50, 50);
+	// 	ei_device_frame(m_ei_device, ei_now(m_ei));
+	// 	m_ei_open = false;
+	// }
+}
 
 void CMouseControlEI::GetScreenSize()
 {
@@ -571,6 +729,20 @@ void CMouseControlEI::GetPointerLocation (int& x, int& y)
 {}
 
 void CMouseControlEI::SendMouseCommand (long x, long y, int flags)
-{}
+{
+	// https://gitlab.freedesktop.org/libinput/libei/-/blob/main/tools/ei-demo-client.c#L606
+	// https://libinput.pages.freedesktop.org/libei/api/group__libei.html
+
+	/*
+	 * ei_device_pointer_motion (struct ei_device *device, double x, double y)
+	 * Generate a relative motion event
+	 *
+	 * ei_device_pointer_motion_absolute (struct ei_device *device, double x, double y)
+	 * Generate an absolute motion event
+	 *
+	 * ei_device_button_button (struct ei_device *device, uint32_t button, bool is_press)
+	 * Generate a button event
+	 */
+}
 
 #endif // WITH_EI

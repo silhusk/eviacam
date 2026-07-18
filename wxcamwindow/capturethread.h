@@ -37,8 +37,10 @@ class CCamWindow;
 class CProcessImage
 {
 public:
-	virtual void ProcessImage (cv::Mat& image)= 0;
 	virtual ~CProcessImage() {}
+
+	virtual void ProcessEvents ()= 0;
+	virtual void ProcessImage (cv::Mat& image)= 0;
 };
 
 class CCaptureThread : public wxThread
