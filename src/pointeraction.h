@@ -35,7 +35,7 @@ class CGestureClick;
 class CPointerAction : public CConfigBase
 {
 public:
-	CPointerAction ();
+	CPointerAction (CMouseControl* mouseControl);
 	~CPointerAction ();
 
 	// Process mouse control backend events.

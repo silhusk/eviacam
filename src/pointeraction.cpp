@@ -29,20 +29,13 @@
 #include <wx/msgdlg.h>
 
 
-CPointerAction::CPointerAction() 
-: m_enabled(false)
+CPointerAction::CPointerAction(CMouseControl* mouseControl)
+: m_enabled(false),
+  m_pMouseControl(mouseControl)
 {
 	m_pClickSound= new wxSound (eviacam::GetDataDir() + _T("/click.wav"));
 	m_pLeftUpClickSound= new wxSound (eviacam::GetDataDir() + _T("/click2.wav"));
 
-#if defined(WITH_EI)
-	m_pMouseControl = new CMouseControlEI ();
-#elif defined(WITH_X11)
-	m_pMouseControl = new CMouseControlX11 ((void *) wxGetDisplay());
-#else
-	m_pMouseControl = new CMouseControlWin ();
-#endif
-	m_pMouseControl->OpenDisplay();
 	m_pDwellClick= new CDwellClick (*m_pMouseControl);
 	m_pGestureClick= new CGestureClick (*m_pMouseControl);
 	
@@ -55,8 +48,6 @@ CPointerAction::~CPointerAction ()
 	m_pGestureClick= NULL;
 	delete m_pDwellClick;
 	m_pDwellClick= NULL;
-	delete m_pMouseControl;
-	m_pMouseControl= NULL;
 	delete m_pClickSound;
 	m_pClickSound= NULL;
 	delete m_pLeftUpClickSound;

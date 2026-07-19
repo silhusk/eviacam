@@ -34,6 +34,7 @@ namespace cv {
 }
 class WViacam;
 class CPointerAction;
+class CMouseControl;
 class WConfiguration;
 class CMotionCalibration;
 class wxWindow;
@@ -97,6 +98,10 @@ public:
 
 	// Getters of objects that compose the controller
 	CAutostart& GetAutostart() { assert (m_pAutostart);	return *m_pAutostart; }
+
+	CMouseControl& GetMouseControl() {
+		assert (m_pMouseControl); return *m_pMouseControl;
+	}
 
 	CPointerAction& GetPointerAction() {
 		assert (m_pointerAction); return *m_pointerAction;
@@ -170,6 +175,7 @@ private:
 	WViacam* m_pMainWindow;
 	CCamera* m_pCamera;
 	CCaptureThread* m_pCaptureThread;	
+	CMouseControl* m_pMouseControl;
 	CPointerAction* m_pointerAction;
 	CVisionPipeline m_visionPipeline;
 	eviacam::HotkeyManager* m_hotKeyManager;

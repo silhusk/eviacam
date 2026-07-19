@@ -96,6 +96,7 @@ protected:
 	// Set the stickness of the window, i.e. whether it should
 	// appear in the different desktops (GTK+ only)
 	void SetSticky(bool stick);
+	void SetMouseControl(CMouseControl& mouseControl) { m_pMouseControl = &mouseControl; }
 
 private:
 #if defined(__WXMSW__)

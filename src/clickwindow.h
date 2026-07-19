@@ -43,7 +43,7 @@ public:
 
     void ConnectEvents();
 	
-	void SetController (CClickWindowController& controller);
+	void SetController (CClickWindowController& controller, CMouseControl& mouseControl);
 
 	virtual void UpdateButtons (bool noClickStatus, CClickWindowController::EButton selected, CClickWindowController::EButton locked)= 0;
 
@@ -79,10 +79,11 @@ private:
 	CClickWindowController* m_pController;
 };
 
-inline void CClickWindow::SetController (CClickWindowController& controller)
+inline void CClickWindow::SetController (CClickWindowController& controller, CMouseControl& mouseControl)
 {
 	assert (m_pController== NULL);
 	m_pController= &controller;
+	SetMouseControl(mouseControl);
 }
 
 #endif

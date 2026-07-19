@@ -324,8 +324,17 @@ bool CViacamController::Initialize ()
 
 	// Create pointer action object
 	if (retval) {
+		#if defined(WITH_EI)
+		m_pMouseControl = new CMouseControlEI ();
+		#elif defined(WITH_X11)
+		m_pMouseControl = new CMouseControlX11 ((void *) wxGetDisplay());
+		#else
+		m_pMouseControl = new CMouseControlWin ();
+		#endif
+		m_pMouseControl->OpenDisplay();
+
 		assert (!m_pointerAction);
-		m_pointerAction= new CPointerAction();
+		m_pointerAction= new CPointerAction(m_pMouseControl);
 	}
 		
 	// Create and start worker thread
@@ -411,6 +420,13 @@ void CViacamController::Finalize ()
 		mainWin->GetCamWindow()->UnregisterControl (m_visionPipeline.GetTrackAreaControl());
 		mainWin->Close (true);
 		// Main window is self-destroyed
+	}
+
+	// Last because m_pMouseControl is used by m_pointerAction, but also by
+	// CClickWindowController which may be referenced by the main window.
+	if (m_pMouseControl) {
+		delete m_pMouseControl;
+		m_pMouseControl = NULL;
 	}
 }
 

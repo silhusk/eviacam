@@ -219,7 +219,6 @@ bool WXAppBar::Create( wxWindow* parent, wxWindowID id, const wxString& caption,
 
 WXAppBar::~WXAppBar()
 {
-	delete m_pMouseControl;
 	delete m_pDialog;
 }
 
@@ -241,14 +240,7 @@ void WXAppBar::Init()
 	m_isAutohideWindowShown= false;
 	m_warnBarOverlap= true;
 	m_pDialog = new WarnBarOverlap(NULL);
-#if defined(WITH_EI)
-	m_pMouseControl = new CMouseControlEI ();
-#elif defined(WITH_X11)
-	m_pMouseControl = new CMouseControlX11 ((void *) wxGetDisplay());
-#else
-	m_pMouseControl = new CMouseControlWin ();
-#endif
-	m_pMouseControl->OpenDisplay();
+	m_pMouseControl = NULL;
 }
 
 
