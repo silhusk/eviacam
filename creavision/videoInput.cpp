@@ -1048,6 +1048,46 @@ void videoInput::showSettingsWindow(int id){
 }
 
 
+bool videoInput::disableBacklightCompensation(int deviceID){
+	if( !isDeviceSetup(deviceID) )return false;
+
+	videoDevice * VD = VDList[deviceID];
+	IAMVideoProcAmp *pAMVideoProcAmp = NULL;
+	HRESULT hr = getDevice(&VD->pVideoInputFilter, deviceID, VD->wDeviceName, VD->nDeviceName);
+	bool success = false;
+
+	if (SUCCEEDED(hr) && VD->pVideoInputFilter) {
+		hr = VD->pVideoInputFilter->QueryInterface(IID_IAMVideoProcAmp, (void**)&pAMVideoProcAmp);
+		if (SUCCEEDED(hr) && pAMVideoProcAmp) {
+			long min, max, steppingDelta, defaultValue, supportedFlags;
+			long currentValue, currentFlags;
+
+			hr = pAMVideoProcAmp->GetRange(VideoProcAmp_BacklightCompensation,
+				&min, &max, &steppingDelta, &defaultValue, &supportedFlags);
+			if (SUCCEEDED(hr) &&
+				(supportedFlags & VideoProcAmp_Flags_Manual) &&
+				min <= 0 && max >= 0 && steppingDelta > 0 &&
+				((static_cast<long long>(0) - static_cast<long long>(min)) % steppingDelta) == 0) {
+				hr = pAMVideoProcAmp->Set(VideoProcAmp_BacklightCompensation, 0,
+					VideoProcAmp_Flags_Manual);
+				if (SUCCEEDED(hr)) {
+					hr = pAMVideoProcAmp->Get(VideoProcAmp_BacklightCompensation,
+						&currentValue, &currentFlags);
+					success = SUCCEEDED(hr) && currentValue == 0 &&
+						currentFlags == VideoProcAmp_Flags_Manual;
+				}
+			}
+		}
+	}
+
+	if (pAMVideoProcAmp) pAMVideoProcAmp->Release();
+	if (VD->pVideoInputFilter) VD->pVideoInputFilter->Release();
+	VD->pVideoInputFilter = NULL;
+
+	return success;
+}
+
+
 // Set a video signal setting using IAMVideoProcAmp
 bool videoInput::getVideoSettingFilter(int deviceID, long Property, long &min, long &max, long &SteppingDelta, long &currentValue, long &flags, long &defaultValue){
 	if( !isDeviceSetup(deviceID) )return false;

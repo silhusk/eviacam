@@ -299,6 +299,7 @@ class videoInput{
 		
 		//Manual control over settings thanks..... 
 		//These are experimental for now.
+		bool disableBacklightCompensation(int deviceID);
 		bool setVideoSettingFilter(int deviceID, long Property, long lValue, long Flags = NULL, bool useDefaultValue = false);
 		bool setVideoSettingFilterPct(int deviceID, long Property, float pctValue, long Flags = NULL);
 		bool getVideoSettingFilter(int deviceID, long Property, long &min, long &max, long &SteppingDelta, long &currentValue, long &flags, long &defaultValue);

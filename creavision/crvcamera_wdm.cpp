@@ -65,6 +65,8 @@ bool CCameraWDM::DoOpen ()
 		return false;
 	}
 
+	m_VI->disableBacklightCompensation(m_Id);
+
 	return true;	
 }
 
