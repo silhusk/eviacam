@@ -37,6 +37,8 @@
 
 #define MIN_WIDTH 160
 #define MIN_HEIGHT 144
+#define MAX_WIDTH 400
+#define MAX_HEIGHT 300
 #define VP_ALIGNMENT 4
 
 // New event to comunicate worker and GUI
@@ -97,7 +99,20 @@ void CCamWindow::Init()
 
 // If parent is a top level window resizes it's client area
 void CCamWindow::ResizeParentClientArea(int width, int height)
-{	
+{
+	double scale= 1.0;
+	if (width > MAX_WIDTH || height > MAX_HEIGHT)
+	{
+		const double widthScale= static_cast<double>(MAX_WIDTH) / width;
+		const double heightScale= static_cast<double>(MAX_HEIGHT) / height;
+		scale= widthScale < heightScale ? widthScale : heightScale;
+	}
+	width= static_cast<int>(width * scale);
+	width-= width % VP_ALIGNMENT;
+	if (width < MIN_WIDTH) width= MIN_WIDTH;
+	height= static_cast<int>(height * scale);
+	if (height < MIN_HEIGHT) height= MIN_HEIGHT;
+
 	assert ((width % VP_ALIGNMENT)== 0);
 
 	// TODO: parent should set size automatically changing own size
